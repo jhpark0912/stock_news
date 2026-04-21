@@ -4,13 +4,29 @@ import argparse
 import asyncio
 import logging
 import sys
+from logging.handlers import RotatingFileHandler
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-)
 logger = logging.getLogger(__name__)
+
+
+def _setup_logging(log_path: str = "morning_desk.log") -> None:
+    """콘솔 + 파일(로테이팅) 핸들러 설정."""
+    fmt = logging.Formatter(
+        "%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+
+    # 콘솔
+    ch = logging.StreamHandler()
+    ch.setFormatter(fmt)
+    root.addHandler(ch)
+
+    # 파일 (최대 5MB × 3개 롤링)
+    fh = RotatingFileHandler(log_path, maxBytes=5 * 1024 * 1024, backupCount=3, encoding="utf-8")
+    fh.setFormatter(fmt)
+    root.addHandler(fh)
 
 
 def _load_config():
@@ -87,6 +103,8 @@ def cmd_run(args):
 
 
 def main():
+    _setup_logging()
+
     parser = argparse.ArgumentParser(
         prog="morning_desk",
         description="증권사 리서치 시황 교차 분석 도구",
