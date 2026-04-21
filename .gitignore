@@ -1,0 +1,30 @@
+# Telethon session (CRITICAL - account compromise if leaked)
+*.session
+*.session-journal
+
+# Secrets
+.env
+
+# Generated outputs
+dashboard.html
+*.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# uv
+uv.lock
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log

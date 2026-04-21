@@ -1,0 +1,51 @@
+telegram:
+  api_id: ${TG_API_ID}
+  api_hash: ${TG_API_HASH}
+  session_file: ./morning_desk.session
+  bot_token: ${TG_BOT_TOKEN}
+  bot_target_chat_id: ${TG_MY_CHAT_ID}
+
+channels:
+  - name: meritz_research
+    display_name: 메리츠증권 리서치
+    category: 종합
+  - name: mirae_quant_daily
+    display_name: 미래에셋 퀀트 데일리
+    category: 퀀트
+  - name: seosangyoung_macro
+    display_name: 서상영 (미래에셋)
+    category: 시황
+  - name: hanjiyoung_kiwoom
+    display_name: 한지영 (키움)
+    category: 전략
+  - name: hainhwan_kb
+    display_name: 하인환 (KB)
+    category: 전략
+  - name: leejaeman_hana
+    display_name: 이재만 (하나)
+    category: 전략
+  - name: leekyungsoo_hana
+    display_name: 이경수 (하나)
+    category: 퀀트
+
+llm:
+  provider: anthropic
+  model: claude-haiku-4-5-20251001
+  api_key: ${ANTHROPIC_API_KEY}
+
+dashboard:
+  output_path: ./dashboard.html
+  auto_open: true
+  timezone: Asia/Seoul
+  rolling_days: 7
+
+digest:
+  enabled: true
+  include_sections:
+    - view_dist
+    - keywords
+    - consensus
+    - headlines
+
+db:
+  path: ./morning_desk.db
