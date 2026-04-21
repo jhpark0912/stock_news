@@ -1,7 +1,89 @@
 """Morning Desk CLI 진입점."""
 
 import argparse
+import asyncio
+import logging
 import sys
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger(__name__)
+
+
+def _load_config():
+    from .config import load_config
+    return load_config()
+
+
+def cmd_collect(args):
+    from .collector import collect_all
+    config = _load_config()
+    stats = asyncio.run(collect_all(config))
+    logger.info(
+        "수집 완료: 신규 %d건 / 전체 %d건 / 에러 %d건",
+        stats["new"], stats["total"], stats["errors"],
+    )
+
+
+def cmd_parse(args):
+    from .parser import parse_pending
+    config = _load_config()
+    stats = parse_pending(config)
+    logger.info("파싱 완료: 성공 %d건 / 실패 %d건", stats["success"], stats["failed"])
+
+
+def cmd_render(args):
+    from .analyzer import build_dashboard_data
+    from .renderer import open_dashboard, render_dashboard
+    config = _load_config()
+    data = build_dashboard_data(config)
+    path = render_dashboard(config, data)
+    logger.info("대시보드 생성: %s", path)
+    if config.auto_open:
+        open_dashboard(path)
+
+
+def cmd_digest(args):
+    from .analyzer import build_dashboard_data
+    from .notifier import notify
+    config = _load_config()
+    data = build_dashboard_data(config)
+    notify(config, data)
+    logger.info("다이제스트 발송 완료")
+
+
+def cmd_run(args):
+    """전체 파이프라인: 수집 → 파싱 → 다이제스트 발송 → 대시보드 렌더링."""
+    from .analyzer import build_dashboard_data
+    from .collector import collect_all
+    from .notifier import notify
+    from .parser import parse_pending
+    from .renderer import open_dashboard, render_dashboard
+
+    config = _load_config()
+
+    logger.info("=== Morning Desk 파이프라인 시작 ===")
+
+    stats = asyncio.run(collect_all(config))
+    logger.info("[1/4] 수집: 신규 %d건", stats["new"])
+
+    p_stats = parse_pending(config)
+    logger.info("[2/4] 파싱: 성공 %d건 / 실패 %d건", p_stats["success"], p_stats["failed"])
+
+    data = build_dashboard_data(config)
+
+    notify(config, data)
+    logger.info("[3/4] 다이제스트 발송 완료")
+
+    path = render_dashboard(config, data)
+    logger.info("[4/4] 대시보드 생성: %s", path)
+    if config.auto_open:
+        open_dashboard(path)
+
+    logger.info("=== 파이프라인 완료 ===")
 
 
 def main():
@@ -22,7 +104,14 @@ def main():
         parser.print_help()
         sys.exit(1)
 
-    print(f"[{args.command}] 아직 구현되지 않았습니다.")
+    dispatch = {
+        "collect": cmd_collect,
+        "parse": cmd_parse,
+        "render": cmd_render,
+        "digest": cmd_digest,
+        "run": cmd_run,
+    }
+    dispatch[args.command](args)
 
 
 if __name__ == "__main__":
