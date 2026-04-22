@@ -29,7 +29,7 @@ class Config:
     channels: list[ChannelConfig]
     # LLM
     llm_model: str
-    anthropic_api_key: str
+    gemini_api_key: str
     # 대시보드
     output_path: str
     auto_open: bool
@@ -55,7 +55,7 @@ def load_config(config_path: str = "config.yaml") -> Config:
     dashboard = data["dashboard"]
     db = data.get("db", {})
 
-    _require_env("TG_API_ID", "TG_API_HASH", "TG_BOT_TOKEN", "TG_MY_CHAT_ID", "ANTHROPIC_API_KEY")
+    _require_env("TG_API_ID", "TG_API_HASH", "TG_BOT_TOKEN", "TG_MY_CHAT_ID", "GEMINI_API_KEY")
 
     channels = [
         ChannelConfig(
@@ -73,8 +73,8 @@ def load_config(config_path: str = "config.yaml") -> Config:
         bot_token=str(tg["bot_token"]),
         bot_target_chat_id=str(tg["bot_target_chat_id"]),
         channels=channels,
-        llm_model=llm.get("model", "claude-haiku-4-5-20251001"),
-        anthropic_api_key=str(llm["api_key"]),
+        llm_model=llm.get("model", "gemini-2.0-flash"),
+        gemini_api_key=str(llm["api_key"]),
         output_path=dashboard.get("output_path", "./dashboard.html"),
         auto_open=dashboard.get("auto_open", True),
         timezone=dashboard.get("timezone", "Asia/Seoul"),

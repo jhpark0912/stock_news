@@ -1,4 +1,4 @@
-"""Claude Haiku Structured Output으로 메시지 파싱."""
+"""Gemini Structured Output으로 메시지 파싱."""
 
 import hashlib
 import json
@@ -6,7 +6,8 @@ import logging
 import time
 from typing import Literal
 
-from anthropic import Anthropic
+from google import genai
+from google.genai import types
 from pydantic import BaseModel, Field
 
 from .config import Config
@@ -57,7 +58,7 @@ class MessageAnalysis(BaseModel):
 def parse_pending(config: Config) -> dict:
     """parse_status='pending' 메시지를 모두 파싱. 통계 반환."""
     conn = init_db(config.db_path)
-    client = Anthropic(api_key=config.anthropic_api_key)
+    client = genai.Client(api_key=config.gemini_api_key)
     stats = {"success": 0, "failed": 0, "skipped": 0}
 
     pending = get_pending_messages(conn)
@@ -99,22 +100,18 @@ def parse_pending(config: Config) -> dict:
     return stats
 
 
-def _parse_single(client: Anthropic, model: str, text: str) -> MessageAnalysis:
-    """단일 메시지를 LLM으로 파싱."""
-    response = client.messages.create(
+def _parse_single(client: genai.Client, model: str, text: str) -> MessageAnalysis:
+    """단일 메시지를 Gemini로 파싱. JSON Schema 강제."""
+    response = client.models.generate_content(
         model=model,
-        max_tokens=1024,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": f"다음 증권사 메시지를 분석해주세요:\n\n{text}"}],
-        output_config={
-            "format": {
-                "type": "json_schema",
-                "schema": MessageAnalysis.model_json_schema(),
-            }
-        },
+        contents=f"다음 증권사 메시지를 분석해주세요:\n\n{text}",
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            response_mime_type="application/json",
+            response_schema=MessageAnalysis,
+        ),
     )
-    raw = response.content[0].text
-    return MessageAnalysis.model_validate_json(raw)
+    return MessageAnalysis.model_validate_json(response.text)
 
 
 def _compute_hash(analysis: MessageAnalysis) -> str:
