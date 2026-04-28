@@ -73,7 +73,9 @@ class TestGetPendingMessages:
         update_parsed(conn, rows[0]["id"], {
             "broker": "테스트증권", "analyst": "홍길동", "sector": "시황",
             "tickers": json.dumps([]), "keywords": json.dumps(["반도체"]),
-            "view": "bullish", "summary": "테스트 요약",
+            "view": "bullish", "conviction": "medium",
+            "hedging_detected": False, "action_specificity": "general_commentary",
+            "emerging_topics": "[]", "summary": "테스트 요약",
             "content_hash": "abc123", "parse_status": "success",
         })
         assert get_pending_messages(conn) == []
@@ -105,7 +107,9 @@ class TestCheckContentHash:
         update_parsed(conn, rows[0]["id"], {
             "broker": "A", "analyst": "B", "sector": "시황",
             "tickers": "[]", "keywords": "[]",
-            "view": "neutral", "summary": "요약",
+            "view": "neutral", "conviction": "low",
+            "hedging_detected": False, "action_specificity": "general_commentary",
+            "emerging_topics": "[]", "summary": "요약",
             "content_hash": "hash_xyz", "parse_status": "success",
         })
         assert check_content_hash(conn, "hash_xyz") is True

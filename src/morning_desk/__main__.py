@@ -1,7 +1,6 @@
 """Morning Desk CLI 진입점."""
 
 import argparse
-import asyncio
 import logging
 import sys
 from logging.handlers import RotatingFileHandler
@@ -37,7 +36,7 @@ def _load_config():
 def cmd_collect(args):
     from .collector import collect_all
     config = _load_config()
-    stats = asyncio.run(collect_all(config))
+    stats = collect_all(config)
     logger.info(
         "수집 완료: 신규 %d건 / 전체 %d건 / 에러 %d건",
         stats["new"], stats["total"], stats["errors"],
@@ -47,15 +46,20 @@ def cmd_collect(args):
 def cmd_parse(args):
     from .parser import parse_pending
     config = _load_config()
-    stats = parse_pending(config)
-    logger.info("파싱 완료: 성공 %d건 / 실패 %d건", stats["success"], stats["failed"])
+    stats = parse_pending(config, force=args.force)
+    logger.info(
+        "파싱 완료: 성공 %d건 / 이미지 스킵 %d건 / 실패 %d건",
+        stats["success"], stats["skipped"], stats["failed"],
+    )
 
 
 def cmd_render(args):
     from .analyzer import build_dashboard_data
+    from .briefing import generate_morning_brief
     from .renderer import open_dashboard, render_dashboard
     config = _load_config()
     data = build_dashboard_data(config)
+    data["morning_brief"] = generate_morning_brief(data, config)
     path = render_dashboard(config, data)
     logger.info("대시보드 생성: %s", path)
     if config.auto_open:
@@ -64,9 +68,11 @@ def cmd_render(args):
 
 def cmd_digest(args):
     from .analyzer import build_dashboard_data
+    from .briefing import generate_morning_brief
     from .notifier import notify
     config = _load_config()
     data = build_dashboard_data(config)
+    data["morning_brief"] = generate_morning_brief(data, config)
     notify(config, data)
     logger.info("다이제스트 발송 완료")
 
@@ -74,6 +80,7 @@ def cmd_digest(args):
 def cmd_run(args):
     """전체 파이프라인: 수집 → 파싱 → 다이제스트 발송 → 대시보드 렌더링."""
     from .analyzer import build_dashboard_data
+    from .briefing import generate_morning_brief
     from .collector import collect_all
     from .notifier import notify
     from .parser import parse_pending
@@ -83,16 +90,23 @@ def cmd_run(args):
 
     logger.info("=== Morning Desk 파이프라인 시작 ===")
 
-    stats = asyncio.run(collect_all(config))
+    stats = collect_all(config)
     logger.info("[1/4] 수집: 신규 %d건", stats["new"])
 
     p_stats = parse_pending(config)
-    logger.info("[2/4] 파싱: 성공 %d건 / 실패 %d건", p_stats["success"], p_stats["failed"])
+    logger.info(
+        "[2/4] 파싱: 성공 %d건 / 이미지 스킵 %d건 / 실패 %d건",
+        p_stats["success"], p_stats["skipped"], p_stats["failed"],
+    )
 
     data = build_dashboard_data(config)
+    data["morning_brief"] = generate_morning_brief(data, config)
 
-    notify(config, data)
-    logger.info("[3/4] 다이제스트 발송 완료")
+    if data.get("total_messages", 0) == 0:
+        logger.warning("[3/4] 수집된 메시지가 없어 다이제스트 발송 생략")
+    else:
+        notify(config, data)
+        logger.info("[3/4] 다이제스트 발송 완료")
 
     path = render_dashboard(config, data)
     logger.info("[4/4] 대시보드 생성: %s", path)
@@ -111,7 +125,8 @@ def main():
     )
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("collect", help="텔레그램 메시지 수집")
-    sub.add_parser("parse", help="LLM 파싱")
+    p_parse = sub.add_parser("parse", help="LLM 파싱")
+    p_parse.add_argument("--force", action="store_true", help="기존 성공 건 포함 전체 재파싱")
     sub.add_parser("render", help="HTML 대시보드 생성")
     sub.add_parser("digest", help="텔레그램 봇 다이제스트 발송")
     sub.add_parser("run", help="전체 파이프라인 실행")

@@ -9,35 +9,38 @@ channels:
   - name: meritz_research
     display_name: 메리츠증권 리서치
     category: 종합
-  - name: mirae_quant_daily
-    display_name: 미래에셋 퀀트 데일리
+  - name: eqmirae
+    display_name: 미래에셋증권 전략/퀀트 (유명간)
     category: 퀀트
-  - name: seosangyoung_macro
-    display_name: 서상영 (미래에셋)
+  - name: ehdwl
+    display_name: 미래에셋증권 서상영
     category: 시황
-  - name: hanjiyoung_kiwoom
-    display_name: 한지영 (키움)
+  - name: hedgecat0301
+    display_name: 키움증권 한지영
     category: 전략
-  - name: hainhwan_kb
-    display_name: 하인환 (KB)
+  - name: HANAStrategy
+    display_name: 하나증권 주식전략 이재만/이경수
     category: 전략
-  - name: leejaeman_hana
-    display_name: 이재만 (하나)
-    category: 전략
-  - name: leekyungsoo_hana
-    display_name: 이경수 (하나)
-    category: 퀀트
+  - name: HANA_Macro
+    display_name: 하나증권 매크로/자산배분
+    category: 매크로
+  - name: KiwoomResearch
+    display_name: 키움증권 리서치센터
+    category: 종합
+  - name: HanaResearch
+    display_name: 하나증권 리서치
+    category: 종합
 
 llm:
   provider: google
-  model: gemini-2.0-flash
+  model: gemini-2.5-flash-lite
   api_key: ${GEMINI_API_KEY}
 
 dashboard:
   output_path: ./dashboard.html
   auto_open: true
   timezone: Asia/Seoul
-  rolling_days: 7
+  rolling_days: 30
 
 digest:
   enabled: true

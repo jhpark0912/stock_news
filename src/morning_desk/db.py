@@ -26,11 +26,15 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             tickers           TEXT,           -- JSON array
             keywords          TEXT,           -- JSON array
             view              TEXT,           -- bullish / bearish / neutral / unknown
+            conviction        TEXT,           -- high / medium / low
+            hedging_detected  BOOLEAN DEFAULT FALSE,
+            action_specificity TEXT,          -- general_commentary / sector_call / specific_trade / target_price
+            emerging_topics   TEXT,           -- JSON array
             summary           TEXT,
             original_text     TEXT,
             original_url      TEXT,
             has_image         BOOLEAN DEFAULT FALSE,
-            parse_status      TEXT    DEFAULT 'pending',  -- pending / success / failed
+            parse_status      TEXT    DEFAULT 'pending',  -- pending / success / failed / skipped
             content_hash      TEXT,
             message_date      DATETIME,
             collected_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -42,7 +46,25 @@ def _create_schema(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_content_hash   ON messages(content_hash);
         CREATE INDEX IF NOT EXISTS idx_parse_status   ON messages(parse_status);
     """)
+    _migrate_schema(conn)
     conn.commit()
+
+
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    """기존 DB에 새 컬럼이 없으면 추가하는 마이그레이션."""
+    existing = {
+        row[1] for row in conn.execute("PRAGMA table_info(messages)").fetchall()
+    }
+    migrations = [
+        ("conviction", "TEXT"),
+        ("hedging_detected", "BOOLEAN DEFAULT FALSE"),
+        ("action_specificity", "TEXT"),
+        ("emerging_topics", "TEXT"),
+    ]
+    for col_name, col_type in migrations:
+        if col_name not in existing:
+            conn.execute(f"ALTER TABLE messages ADD COLUMN {col_name} {col_type}")
+
 
 
 def insert_message(conn: sqlite3.Connection, data: dict) -> bool:
@@ -63,15 +85,19 @@ def update_parsed(conn: sqlite3.Connection, msg_id: int, parsed: dict) -> None:
     """파싱 결과를 메시지 레코드에 업데이트."""
     sql = """
         UPDATE messages SET
-            broker       = :broker,
-            analyst      = :analyst,
-            sector       = :sector,
-            tickers      = :tickers,
-            keywords     = :keywords,
-            view         = :view,
-            summary      = :summary,
-            content_hash = :content_hash,
-            parse_status = :parse_status
+            broker             = :broker,
+            analyst            = :analyst,
+            sector             = :sector,
+            tickers            = :tickers,
+            keywords           = :keywords,
+            view               = :view,
+            conviction         = :conviction,
+            hedging_detected   = :hedging_detected,
+            action_specificity = :action_specificity,
+            emerging_topics    = :emerging_topics,
+            summary            = :summary,
+            content_hash       = :content_hash,
+            parse_status       = :parse_status
         WHERE id = :id
     """
     conn.execute(sql, {**parsed, "id": msg_id})
@@ -90,9 +116,18 @@ def get_latest_msg_id(conn: sqlite3.Connection, channel_name: str) -> int | None
 def get_pending_messages(conn: sqlite3.Connection) -> list[dict]:
     """파싱 대기 중인 메시지 목록 반환."""
     rows = conn.execute(
-        "SELECT * FROM messages WHERE parse_status = 'pending' ORDER BY message_date",
+        "SELECT * FROM messages WHERE parse_status IN ('pending', 'failed') ORDER BY message_date",
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def reset_parsed(conn: sqlite3.Connection) -> int:
+    """parse_status='success' 메시지를 모두 'pending'으로 리셋. 리셋된 행 수 반환."""
+    cur = conn.execute(
+        "UPDATE messages SET parse_status = 'pending' WHERE parse_status = 'success'",
+    )
+    conn.commit()
+    return cur.rowcount
 
 
 def get_messages_by_date(conn: sqlite3.Connection, date: str) -> list[dict]:
@@ -143,13 +178,14 @@ def cleanup_old(conn: sqlite3.Connection, days: int = 7) -> int:
 
 
 def get_channel_stats(conn: sqlite3.Connection, days: int = 7) -> list[dict]:
-    """채널별 최근 N일 메시지 수 + 마지막 수신 시각."""
+    """채널별 최근 N일 메시지 수 + 마지막 수신 시각 + 방향성 뷰 비율."""
     rows = conn.execute(
         """
         SELECT
             channel_name,
             COUNT(*) AS msg_count,
-            MAX(message_date) AS last_message_at
+            MAX(message_date) AS last_message_at,
+            SUM(CASE WHEN view IN ('bullish', 'bearish') THEN 1 ELSE 0 END) AS directional_count
         FROM messages
         WHERE message_date >= datetime('now', ? || ' days')
         GROUP BY channel_name
@@ -157,13 +193,19 @@ def get_channel_stats(conn: sqlite3.Connection, days: int = 7) -> list[dict]:
         """,
         (f"-{days}",),
     ).fetchall()
-    return [dict(r) for r in rows]
+    result = []
+    for r in rows:
+        d = dict(r)
+        msg = d["msg_count"] or 0
+        d["view_rate"] = round(d["directional_count"] / msg * 100) if msg else 0
+        result.append(d)
+    return result
 
 
 def _row_to_dict(row: sqlite3.Row) -> dict:
     """sqlite3.Row → dict, JSON 컬럼은 파싱."""
     d = dict(row)
-    for col in ("tickers", "keywords"):
+    for col in ("tickers", "keywords", "emerging_topics"):
         if d.get(col):
             try:
                 d[col] = json.loads(d[col])

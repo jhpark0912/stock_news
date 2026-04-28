@@ -14,14 +14,11 @@ class ChannelConfig:
     name: str
     display_name: str
     category: str
+    is_public: bool = True  # False면 텔레그램 딥링크 미노출
 
 
 @dataclass
 class Config:
-    # Telegram 수집용 (MTProto)
-    api_id: int
-    api_hash: str
-    session_file: str
     # Telegram 봇 발송용
     bot_token: str
     bot_target_chat_id: str
@@ -55,21 +52,19 @@ def load_config(config_path: str = "config.yaml") -> Config:
     dashboard = data["dashboard"]
     db = data.get("db", {})
 
-    _require_env("TG_API_ID", "TG_API_HASH", "TG_BOT_TOKEN", "TG_MY_CHAT_ID", "GEMINI_API_KEY")
+    _require_env("TG_BOT_TOKEN", "TG_MY_CHAT_ID", "GEMINI_API_KEY")
 
     channels = [
         ChannelConfig(
             name=ch["name"],
             display_name=ch["display_name"],
             category=ch.get("category", ""),
+            is_public=ch.get("is_public", True),
         )
         for ch in data.get("channels", [])
     ]
 
     return Config(
-        api_id=int(tg["api_id"]),
-        api_hash=str(tg["api_hash"]),
-        session_file=tg.get("session_file", "./morning_desk.session"),
         bot_token=str(tg["bot_token"]),
         bot_target_chat_id=str(tg["bot_target_chat_id"]),
         channels=channels,

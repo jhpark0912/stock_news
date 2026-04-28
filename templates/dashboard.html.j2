@@ -4,104 +4,318 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Morning Desk</title>
+  <script>tailwind = { config: { darkMode: 'media' } }</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
   <style>
+    /* 라이트 모드 뷰 뱃지 */
     .view-bullish  { background-color: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .view-bearish  { background-color: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     .view-neutral  { background-color: #f3f4f6; color: #374151; border: 1px solid #d1d5db; }
     .view-unknown  { background-color: #fafafa; color: #6b7280; border: 1px solid #e5e7eb; }
     .activity-low  { color: #ca8a04; }
+    .headline-summary { border-bottom: 1px dashed #d1d5db; padding-bottom: 2px; }
+    .headline-summary:hover { color: #4f46e5; }
+    .sector-badge { background-color: #e0e7ff; color: #3730a3; font-size: 0.65rem; padding: 1px 6px; border-radius: 9999px; }
+
+    /* 다크 모드 뷰 뱃지 */
+    @media (prefers-color-scheme: dark) {
+      .view-bullish { background-color: #052e16; color: #bbf7d0; border-color: #166534; }
+      .view-bearish { background-color: #450a0a; color: #fecaca; border-color: #991b1b; }
+      .view-neutral { background-color: #1f2937; color: #d1d5db; border-color: #374151; }
+      .view-unknown { background-color: #111827; color: #9ca3af; border-color: #1f2937; }
+      .activity-low { color: #fbbf24; }
+      .headline-summary { border-bottom-color: #374151; }
+      .headline-summary:hover { color: #818cf8; }
+      .sector-badge { background-color: #1e1b4b; color: #a5b4fc; }
+    }
   </style>
 </head>
-<body class="bg-gray-50 text-gray-900 min-h-screen">
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen">
 
   <!-- 헤더 -->
-  <header class="bg-white border-b border-gray-200 px-6 py-4">
-    <div class="max-w-7xl mx-auto flex items-center justify-between">
-      <div>
-        <h1 class="text-xl font-bold tracking-tight">Morning Desk</h1>
-        <p class="text-sm text-gray-500 mt-0.5">
-          {{ generated_at }} &nbsp;·&nbsp;
-          {{ total_messages }}개 메시지 / {{ total_channels }}개 채널
-          {% if parse_failed_count > 0 %}
-          &nbsp;·&nbsp; <span class="text-yellow-600">파싱 실패 {{ parse_failed_count }}건</span>
-          {% endif %}
-        </p>
+  <header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4">
+    <div class="max-w-7xl mx-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">Morning Desk</h1>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+            {{ generated_at }} &nbsp;·&nbsp;
+            {{ total_messages }}개 메시지 / {{ total_channels }}개 채널
+            {% if image_skipped_count > 0 %}
+            &nbsp;·&nbsp; <span class="text-gray-400 dark:text-gray-500">이미지 미처리 {{ image_skipped_count }}건</span>
+            {% endif %}
+            {% if parse_failed_count > 0 %}
+            &nbsp;·&nbsp; <span class="text-yellow-600 dark:text-yellow-400">파싱 실패 {{ parse_failed_count }}건</span>
+            {% endif %}
+          </p>
+        </div>
       </div>
+      {% if header_summary.mood %}
+      <!-- H4: 헤더 하이라이트 -->
+      <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <span class="font-medium text-gray-800 dark:text-gray-100">{{ header_summary.mood }}</span>
+        <span class="text-gray-500 dark:text-gray-400">{{ header_summary.mood_detail }}</span>
+        {% if header_summary.sector_note %}
+        <span class="text-gray-700 dark:text-gray-300 text-xs">· {{ header_summary.sector_note }}</span>
+        {% endif %}
+        {% if header_summary.conviction_dominant %}
+        <span class="text-amber-700 dark:text-amber-400 text-xs bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded">🎯 {{ header_summary.conviction_dominant }}</span>
+        {% endif %}
+        {% if header_summary.consensus_note %}
+        <span class="text-indigo-600 dark:text-indigo-400 text-xs bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded">⚡ {{ header_summary.consensus_note }}</span>
+        {% endif %}
+        {% if header_summary.keyword_changes %}
+        <span class="text-gray-400 dark:text-gray-600">|</span>
+        {% for kc in header_summary.keyword_changes[:3] %}
+        <span class="text-xs text-gray-600 dark:text-gray-400">
+          <span class="font-medium">{{ kc.keyword }}</span>
+          {{ kc.today }}회
+          <span class="{% if kc.change > 0 %}text-green-600 dark:text-green-400{% elif kc.change < 0 %}text-red-500 dark:text-red-400{% else %}text-gray-400 dark:text-gray-500{% endif %}">
+            ({% if kc.change >= 0 %}+{% endif %}{{ kc.change }}회)
+          </span>
+        </span>
+        {% endfor %}
+        {% endif %}
+      </div>
+      {% endif %}
     </div>
   </header>
 
   <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
 
-    <!-- 위젯 A: 오늘의 한 줄 뷰 -->
-    <section>
-      <h2 class="text-base font-semibold text-gray-700 mb-3">📌 오늘의 한 줄 뷰</h2>
-      {% if headlines %}
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-        {% for h in headlines %}
-        <div class="bg-white rounded-lg p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-          <div class="flex items-start justify-between gap-2 mb-2">
-            <div>
-              <span class="font-semibold text-sm">{{ h.broker }}</span>
-              {% if h.analyst %}
-              <span class="text-gray-500 text-xs ml-1">{{ h.analyst }}</span>
+    <!-- B-3: Morning Brief -->
+    {% if morning_brief %}
+    <section class="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg p-5 border border-blue-200 dark:border-blue-800">
+      <h2 class="text-base font-semibold text-blue-800 dark:text-blue-300 mb-2">🧠 Morning Brief</h2>
+      <p class="text-sm text-gray-800 dark:text-gray-200 leading-relaxed">{{ morning_brief }}</p>
+    </section>
+    {% endif %}
+
+    <!-- B-1 + B-2: 내러티브 전환 + 컨센서스 -->
+    {% if narrative_shift.is_shift or consensus_minority.has_consensus %}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {% if narrative_shift.is_shift or narrative_shift.surging %}
+      <section class="bg-orange-50 dark:bg-orange-900/10 rounded-lg p-5 border border-orange-200 dark:border-orange-800">
+        <h2 class="text-base font-semibold text-orange-800 dark:text-orange-300 mb-3">📡 내러티브 전환</h2>
+        <p class="text-xs text-orange-600 dark:text-orange-400 mb-2">유사도: {{ "%.1f"|format(narrative_shift.cosine_sim * 100) }}% (70% 미만 시 전환)</p>
+        {% if narrative_shift.surging %}
+        <div class="mb-2">
+          <span class="text-xs font-medium text-orange-700 dark:text-orange-300">급등 키워드:</span>
+          {% for s in narrative_shift.surging %}
+          <span class="inline-block text-xs bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 px-2 py-0.5 rounded ml-1 mb-1">
+            {{ s.keyword }} <span class="text-orange-500">{{ s.today }}회</span> (avg {{ s.avg }})
+          </span>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if narrative_shift.fading %}
+        <div>
+          <span class="text-xs font-medium text-gray-500 dark:text-gray-400">퇴장:</span>
+          {% for kw in narrative_shift.fading %}
+          <span class="inline-block text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded ml-1 mb-1 line-through">{{ kw }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {% if consensus_minority.has_consensus %}
+      <section class="bg-indigo-50 dark:bg-indigo-900/10 rounded-lg p-5 border border-indigo-200 dark:border-indigo-800">
+        <h2 class="text-base font-semibold text-indigo-800 dark:text-indigo-300 mb-3">🤝 컨센서스 vs 소수파</h2>
+        <div class="flex items-center gap-3 mb-3">
+          <span class="text-lg">{% if consensus_minority.consensus_view == 'bullish' %}🟢{% else %}🔴{% endif %}</span>
+          <span class="text-sm font-medium text-gray-800 dark:text-gray-200">
+            {{ consensus_minority.consensus_ratio }}명
+            {% if consensus_minority.consensus_view == 'bullish' %}강세{% else %}약세{% endif %} 합의
+          </span>
+        </div>
+        {% if consensus_minority.minority_analysts %}
+        <div class="text-sm text-gray-600 dark:text-gray-400">
+          <span class="font-medium text-red-600 dark:text-red-400">소수파:</span>
+          {% for m in consensus_minority.minority_analysts %}
+          <span class="inline-flex items-center gap-1 ml-1">
+            {{ m.name }}
+            <span class="text-xs view-{{ m.view }} px-1.5 py-0.5 rounded-full">
+              {% if m.view == 'bullish' %}🟢{% elif m.view == 'bearish' %}🔴{% else %}⚪{% endif %}
+            </span>
+          </span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </section>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- 확신도 높은 의견 + 신규 테마 (Phase A 추가) -->
+    {% if high_conviction_calls or emerging_themes %}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {% if high_conviction_calls %}
+      <section class="bg-amber-50 dark:bg-amber-900/10 rounded-lg p-5 border border-amber-200 dark:border-amber-800">
+        <h2 class="text-base font-semibold text-amber-800 dark:text-amber-300 mb-3">🎯 확신도 높은 의견</h2>
+        <div class="space-y-2">
+          {% for hc in high_conviction_calls[:6] %}
+          <div class="flex items-start gap-2 text-sm">
+            <span class="flex-shrink-0 view-{{ hc.view }} text-xs px-1.5 py-0.5 rounded-full font-medium">
+              {% if hc.view == 'bullish' %}🟢{% elif hc.view == 'bearish' %}🔴{% endif %}
+            </span>
+            <div class="min-w-0">
+              <span class="font-medium text-gray-800 dark:text-gray-200">{{ hc.analyst_display or hc.broker }}</span>
+              <span class="text-gray-500 dark:text-gray-400"> · {{ hc.summary }}</span>
+              {% if hc.action_specificity == 'target_price' %}
+              <span class="text-xs bg-amber-200 dark:bg-amber-800 text-amber-800 dark:text-amber-200 px-1 rounded ml-1">목표가</span>
+              {% elif hc.action_specificity == 'specific_trade' %}
+              <span class="text-xs bg-amber-200 dark:bg-amber-800 text-amber-800 dark:text-amber-200 px-1 rounded ml-1">매매의견</span>
               {% endif %}
             </div>
-            <span class="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0 view-{{ h.view }}">
-              {% if h.view == 'bullish' %}🟢 강세
-              {% elif h.view == 'bearish' %}🔴 약세
-              {% elif h.view == 'neutral' %}⚪ 중립
-              {% else %}⬜ 미분류
-              {% endif %}
-            </span>
           </div>
-          <p class="text-sm text-gray-700 leading-snug">{{ h.summary }}</p>
-          {% if h.original_url %}
-          <a href="{{ h.original_url }}" target="_blank"
-             class="text-xs text-blue-500 hover:underline mt-2 block">→ 원문 보기</a>
-          {% endif %}
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if emerging_themes %}
+      <section class="bg-purple-50 dark:bg-purple-900/10 rounded-lg p-5 border border-purple-200 dark:border-purple-800">
+        <h2 class="text-base font-semibold text-purple-800 dark:text-purple-300 mb-3">🛸 신규 테마 레이더</h2>
+        <p class="text-xs text-purple-600 dark:text-purple-400 mb-3">3일 내 2개+ 채널에서 3회+ 등장한 신규 키워드</p>
+        <div class="flex flex-wrap gap-2">
+          {% for et in emerging_themes %}
+          <span class="inline-flex items-center gap-1 px-3 py-1.5 bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 rounded-lg text-sm font-medium border border-purple-200 dark:border-purple-700">
+            {{ et.topic }}
+            <span class="text-xs text-purple-500 dark:text-purple-400 font-normal">{{ et.count }}회 · {{ et.channels }}채널</span>
+          </span>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- 위젯 A: 오늘의 한 줄 뷰 (섹터별 그룹) -->
+    <section>
+      <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-3">📌 오늘의 한 줄 뷰</h2>
+      {% if headlines_by_sector %}
+        {% for group in headlines_by_sector %}
+        <div class="mb-5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-700 px-2 py-0.5 rounded">{{ group.sector }}</span>
+            <span class="text-xs text-gray-400 dark:text-gray-500">{{ group.headlines | length }}건</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            {% for h in group.headlines %}
+            <div class="bg-white dark:bg-gray-800 rounded-lg p-4 shadow-sm border border-gray-100 dark:border-gray-700 hover:shadow-md dark:hover:border-gray-500 transition-shadow">
+              <div class="flex items-start justify-between gap-2 mb-1">
+                <div class="min-w-0">
+                  <span class="font-semibold text-sm truncate block text-gray-900 dark:text-gray-100">
+                    {{ h.analyst_display or h.broker or h.channel_name }}
+                  </span>
+                  <span class="text-gray-400 dark:text-gray-500 text-xs">{{ h.message_time }}</span>
+                </div>
+                <div class="flex items-center gap-1 flex-shrink-0">
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium view-{{ h.view }}">
+                    {% if h.view == 'bullish' %}🟢 강세
+                    {% elif h.view == 'bearish' %}🔴 약세
+                    {% elif h.view == 'neutral' %}⚪ 중립
+                    {% else %}⬜ 미분류
+                    {% endif %}
+                  </span>
+                  {% if h.conviction == 'high' %}
+                  <span class="text-xs px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 font-bold" title="높은 확신도">H</span>
+                  {% elif h.conviction == 'medium' %}
+                  <span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400" title="중간 확신도">M</span>
+                  {% endif %}
+                </div>
+              </div>
+              <p class="text-sm text-gray-700 dark:text-gray-300 leading-snug cursor-pointer headline-summary mt-2"
+                 onclick="this.nextElementSibling.classList.toggle('hidden')"
+                 title="클릭하면 원문을 볼 수 있습니다">{{ h.summary }}</p>
+              {% if h.original_text %}
+              <div class="hidden mt-3 p-3 bg-gray-50 dark:bg-gray-700 rounded text-xs text-gray-600 dark:text-gray-300 leading-relaxed whitespace-pre-wrap border border-gray-200 dark:border-gray-600 max-h-60 overflow-y-auto">{{ h.original_text }}</div>
+              {% endif %}
+              <div class="flex items-center gap-3 mt-2">
+                {% if h.is_public_channel and h.telegram_msg_id %}
+                <a href="https://t.me/{{ h.channel_name }}/{{ h.telegram_msg_id }}" target="_blank"
+                   class="text-xs text-blue-500 dark:text-blue-400 hover:underline">→ 텔레그램에서 보기</a>
+                {% elif h.original_url %}
+                <a href="{{ h.original_url }}" target="_blank"
+                   class="text-xs text-blue-500 dark:text-blue-400 hover:underline">→ 원문 보기</a>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
         </div>
         {% endfor %}
-      </div>
       {% else %}
-      <p class="text-gray-400 text-sm">오늘 수집된 메시지가 없습니다.</p>
+      <p class="text-gray-400 dark:text-gray-500 text-sm">오늘 수집된 메시지가 없습니다.</p>
+      {% endif %}
+
+      <!-- 이미지 메시지 (미처리) -->
+      {% if image_messages %}
+      <div class="mb-5">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-xs font-semibold text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-700 border border-dashed border-gray-300 dark:border-gray-600 px-2 py-0.5 rounded">🖼️ 이미지 (미처리)</span>
+          <span class="text-xs text-gray-400 dark:text-gray-500">{{ image_messages | length }}건 — 클릭하여 텔레그램에서 확인</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
+          {% for h in image_messages %}
+          <div class="bg-gray-50 dark:bg-gray-700/40 rounded-lg p-3 border border-dashed border-gray-200 dark:border-gray-600 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-medium text-gray-600 dark:text-gray-300 truncate">{{ h.display_name }}</span>
+              <span class="text-gray-400 dark:text-gray-500 text-xs flex-shrink-0">{{ h.message_time }}</span>
+            </div>
+            {% if h.is_public_channel and h.telegram_msg_id %}
+            <a href="https://t.me/{{ h.channel_name }}/{{ h.telegram_msg_id }}" target="_blank"
+               class="text-xs text-blue-400 dark:text-blue-400 hover:underline mt-0.5">→ 텔레그램에서 보기</a>
+            {% else %}
+            <span class="text-xs text-gray-300 dark:text-gray-600 mt-0.5">비공개 채널</span>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
       {% endif %}
     </section>
 
     <!-- 위젯 B + C: 뷰 divergence / 7일 키워드 트렌드 -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-      <!-- 위젯 B: 뷰 Divergence -->
-      <section class="bg-white rounded-lg p-5 shadow-sm border border-gray-100">
-        <h2 class="text-base font-semibold text-gray-700 mb-4">📊 뷰 Divergence</h2>
+      <!-- 위젯 B: 뷰 Divergence (애널리스트 단위 태그) -->
+      <section class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+        <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-4">📊 뷰 Divergence</h2>
         <div class="flex items-center gap-6 mb-4">
           <canvas id="viewChart" width="160" height="160" style="max-width:160px;max-height:160px;"></canvas>
           <div class="space-y-2 flex-1">
             <div class="flex items-center gap-2">
               <span class="w-3 h-3 rounded-full bg-green-400 flex-shrink-0"></span>
-              <span class="text-sm">강세 (Bullish)</span>
-              <span class="ml-auto font-semibold text-green-700">{{ view_divergence.counts.bullish }}</span>
+              <span class="text-sm text-gray-700 dark:text-gray-300">강세 (Bullish)</span>
+              <span class="ml-auto font-semibold text-green-700 dark:text-green-400">{{ view_divergence.counts.bullish }}</span>
             </div>
             <div class="flex items-center gap-2">
               <span class="w-3 h-3 rounded-full bg-gray-400 flex-shrink-0"></span>
-              <span class="text-sm">중립 (Neutral)</span>
-              <span class="ml-auto font-semibold text-gray-600">{{ view_divergence.counts.neutral }}</span>
+              <span class="text-sm text-gray-700 dark:text-gray-300">중립 (Neutral)</span>
+              <span class="ml-auto font-semibold text-gray-600 dark:text-gray-400">{{ view_divergence.counts.neutral }}</span>
             </div>
             <div class="flex items-center gap-2">
               <span class="w-3 h-3 rounded-full bg-red-400 flex-shrink-0"></span>
-              <span class="text-sm">약세 (Bearish)</span>
-              <span class="ml-auto font-semibold text-red-700">{{ view_divergence.counts.bearish }}</span>
+              <span class="text-sm text-gray-700 dark:text-gray-300">약세 (Bearish)</span>
+              <span class="ml-auto font-semibold text-red-700 dark:text-red-400">{{ view_divergence.counts.bearish }}</span>
             </div>
           </div>
         </div>
-        {% if view_divergence.by_broker %}
-        <div class="border-t border-gray-100 pt-3">
-          <p class="text-xs text-gray-500 mb-2">증권사별 입장</p>
+        {% if view_divergence.by_analyst %}
+        <div class="border-t border-gray-100 dark:border-gray-700 pt-3">
+          <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">애널리스트별 입장</p>
           <div class="flex flex-wrap gap-2">
-            {% for b in view_divergence.by_broker %}
-            <span class="text-xs px-2 py-1 rounded view-{{ b.view }}">
-              {{ b.broker }}
+            {% for b in view_divergence.by_analyst %}
+            {% set dominant = 'bullish' if b.bullish > b.bearish else ('bearish' if b.bearish > b.bullish else 'neutral') %}
+            <span class="text-xs px-2 py-1 rounded view-{{ dominant }}">
+              {{ b.name }}
+              {% if b.bullish %}🟢{{ b.bullish }}{% endif %}
+              {% if b.neutral %}⚪{{ b.neutral }}{% endif %}
+              {% if b.bearish %}🔴{{ b.bearish }}{% endif %}
+              {% if b.sector %}<span class="opacity-60">&nbsp;({{ b.sector }})</span>{% endif %}
             </span>
             {% endfor %}
           </div>
@@ -110,79 +324,139 @@
       </section>
 
       <!-- 위젯 C: 7일 키워드 트렌드 -->
-      <section class="bg-white rounded-lg p-5 shadow-sm border border-gray-100">
-        <h2 class="text-base font-semibold text-gray-700 mb-4">🔥 7일 키워드 트렌드</h2>
+      <section class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+        <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-4">🔥 7일 키워드 트렌드</h2>
         {% if keyword_trend.trend %}
         <canvas id="keywordChart" height="180"></canvas>
         {% else %}
-        <p class="text-gray-400 text-sm">7일치 데이터가 쌓이면 표시됩니다.</p>
+        <p class="text-gray-400 dark:text-gray-500 text-sm">7일치 데이터가 쌓이면 표시됩니다.</p>
         {% endif %}
       </section>
 
     </div>
 
-    <!-- 위젯 D: 컨센서스 속도 -->
-    <section class="bg-white rounded-lg p-5 shadow-sm border border-gray-100">
-      <h2 class="text-base font-semibold text-gray-700 mb-4">⚡ 컨센서스 속도 — 7일 누적</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-        <div>
-          <p class="text-sm font-medium text-green-700 mb-2">↑ 상향 가속</p>
-          {% if consensus_speed.upgrades %}
-          <ul class="space-y-1">
-            {% for u in consensus_speed.upgrades %}
-            <li class="flex justify-between text-sm">
-              <span>{{ u.ticker }}</span>
-              <span class="font-semibold text-green-600">{{ u.count }}회</span>
-            </li>
-            {% endfor %}
-          </ul>
-          {% else %}
-          <p class="text-gray-400 text-sm">데이터 없음</p>
-          {% endif %}
+    <!-- 위젯 D: 종목 × 뷰 분석 (3블록) -->
+    <section class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+      <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">⚡ 종목 × 뷰 분석 — 7일 누적</h2>
+      <p class="text-xs text-gray-400 dark:text-gray-500 mb-4">2회 이상 언급 종목 상위 {{ ticker_view_stats.total_count }}개</p>
+
+      {% if ticker_view_stats.total_count > 0 %}
+
+      <!-- 블록 1: 합의 강한 종목 -->
+      {% if ticker_view_stats.block_positive or ticker_view_stats.block_negative %}
+      <div class="mb-5">
+        {% if ticker_view_stats.block_positive %}
+        <p class="text-xs font-semibold text-green-700 dark:text-green-400 mb-2">🟢 긍정 합의</p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 mb-3">
+          {% for t in ticker_view_stats.block_positive %}
+          <div class="text-center p-2 bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800 rounded-lg">
+            <p class="font-semibold text-sm truncate text-gray-800 dark:text-gray-200">{{ t.ticker }}</p>
+            <p class="text-base font-bold text-green-700 dark:text-green-400">{{ t.count }}</p>
+            <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              🟢{{ t.bullish }}{% if t.neutral %} ⚪{{ t.neutral }}{% endif %}
+            </div>
+          </div>
+          {% endfor %}
         </div>
-        <div>
-          <p class="text-sm font-medium text-red-700 mb-2">↓ 하향 가속</p>
-          {% if consensus_speed.downgrades %}
-          <ul class="space-y-1">
-            {% for d in consensus_speed.downgrades %}
-            <li class="flex justify-between text-sm">
-              <span>{{ d.ticker }}</span>
-              <span class="font-semibold text-red-600">{{ d.count }}회</span>
-            </li>
-            {% endfor %}
-          </ul>
-          {% else %}
-          <p class="text-gray-400 text-sm">데이터 없음</p>
-          {% endif %}
+        {% endif %}
+        {% if ticker_view_stats.block_negative %}
+        <p class="text-xs font-semibold text-red-700 dark:text-red-400 mb-2">🔴 부정 합의</p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+          {% for t in ticker_view_stats.block_negative %}
+          <div class="text-center p-2 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 rounded-lg">
+            <p class="font-semibold text-sm truncate text-gray-800 dark:text-gray-200">{{ t.ticker }}</p>
+            <p class="text-base font-bold text-red-700 dark:text-red-400">{{ t.count }}</p>
+            <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              🔴{{ t.bearish }}{% if t.neutral %} ⚪{{ t.neutral }}{% endif %}
+            </div>
+          </div>
+          {% endfor %}
         </div>
+        {% endif %}
       </div>
+      {% endif %}
+
+      <!-- 블록 2: Divergence (항상 표시) -->
+      <div class="mb-5 border border-orange-100 dark:border-orange-800 rounded-lg p-3 bg-transparent dark:bg-orange-900/10">
+        <p class="text-xs font-semibold text-orange-700 dark:text-orange-400 mb-2">⚔️ Divergence — 강세/약세 의견 엇갈림</p>
+        {% if ticker_view_stats.has_divergence %}
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+          {% for t in ticker_view_stats.block_divergence %}
+          <div class="text-center p-2 bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-700 rounded-lg">
+            <p class="font-semibold text-sm truncate text-gray-800 dark:text-gray-200">{{ t.ticker }}</p>
+            <p class="text-base font-bold text-orange-700 dark:text-orange-400">{{ t.count }}</p>
+            <div class="text-xs mt-0.5">🟢{{ t.bullish }} 🔴{{ t.bearish }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-xs text-gray-400 dark:text-gray-500">이번 주 의견이 엇갈리는 종목은 없습니다</p>
+        {% endif %}
+      </div>
+
+      <!-- 블록 3: 중립 우세 (collapsible) -->
+      {% if ticker_view_stats.block_neutral %}
+      <details class="group">
+        <summary class="text-xs font-semibold text-gray-500 dark:text-gray-400 cursor-pointer select-none list-none flex items-center gap-1 mb-2">
+          <span class="group-open:hidden">▶</span><span class="hidden group-open:inline">▼</span>
+          ⚪ 관망 우세 — {{ ticker_view_stats.block_neutral | length }}종목
+        </summary>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 mt-2">
+          {% for t in ticker_view_stats.block_neutral %}
+          <div class="text-center p-2 bg-gray-50 dark:bg-gray-700 border border-gray-100 dark:border-gray-600 rounded-lg">
+            <p class="font-semibold text-sm truncate text-gray-800 dark:text-gray-200">{{ t.ticker }}</p>
+            <p class="text-base font-bold text-gray-600 dark:text-gray-300">{{ t.count }}</p>
+            <div class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+              {% if t.bullish %}🟢{{ t.bullish }}{% endif %}
+              ⚪{{ t.neutral }}
+              {% if t.bearish %}🔴{{ t.bearish }}{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
+
+      {% else %}
+      <p class="text-gray-400 dark:text-gray-500 text-sm">2회 이상 언급된 종목이 없습니다. 데이터가 쌓이면 표시됩니다.</p>
+      {% endif %}
     </section>
 
     <!-- 채널 관리 -->
-    <section class="bg-white rounded-lg p-5 shadow-sm border border-gray-100">
-      <h2 class="text-base font-semibold text-gray-700 mb-4">📡 채널 관리</h2>
+    <section class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+      <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-4">📡 채널 관리</h2>
       {% if channel_stats %}
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="text-xs text-gray-500 border-b border-gray-100">
+            <tr class="text-xs text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700">
               <th class="text-left pb-2 font-medium">채널</th>
               <th class="text-right pb-2 font-medium">7일 메시지</th>
+              <th class="text-right pb-2 font-medium">뷰 발현율</th>
               <th class="text-right pb-2 font-medium">마지막 수신</th>
               <th class="text-right pb-2 font-medium">활성도</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-gray-50">
+          <tbody class="divide-y divide-gray-50 dark:divide-gray-700">
             {% for ch in channel_stats %}
-            <tr class="hover:bg-gray-50">
-              <td class="py-2 font-medium">{{ ch.channel_name }}</td>
-              <td class="py-2 text-right">{{ ch.msg_count }}</td>
-              <td class="py-2 text-right text-gray-500 text-xs">{{ ch.last_message_at[:16] if ch.last_message_at else '-' }}</td>
+            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+              <td class="py-2 font-medium text-gray-800 dark:text-gray-200">{{ ch.channel_name }}</td>
+              <td class="py-2 text-right text-gray-700 dark:text-gray-300">{{ ch.msg_count }}</td>
+              <td class="py-2 text-right text-xs">
+                {% if ch.view_rate >= 50 %}
+                <span class="text-green-600 dark:text-green-400">{{ ch.view_rate }}%</span>
+                {% elif ch.view_rate >= 20 %}
+                <span class="text-yellow-600 dark:text-yellow-400">{{ ch.view_rate }}%</span>
+                {% else %}
+                <span class="text-gray-400 dark:text-gray-500">{{ ch.view_rate }}%</span>
+                {% endif %}
+              </td>
+              <td class="py-2 text-right text-gray-500 dark:text-gray-400 text-xs">{{ ch.last_message_at[:16] if ch.last_message_at else '-' }}</td>
               <td class="py-2 text-right">
-                {% if ch.msg_count >= 5 %}
-                <span class="text-green-600 text-xs">● 활발</span>
-                {% elif ch.msg_count >= 2 %}
-                <span class="text-yellow-600 text-xs">● 보통</span>
+                {% if ch.msg_count >= 15 %}
+                <span class="text-green-600 dark:text-green-400 text-xs">● 활발</span>
+                {% elif ch.msg_count >= 7 %}
+                <span class="text-yellow-600 dark:text-yellow-400 text-xs">● 보통</span>
                 {% else %}
                 <span class="activity-low text-xs">● 뜸함</span>
                 {% endif %}
@@ -193,17 +467,22 @@
         </table>
       </div>
       {% else %}
-      <p class="text-gray-400 text-sm">채널 데이터가 없습니다.</p>
+      <p class="text-gray-400 dark:text-gray-500 text-sm">채널 데이터가 없습니다.</p>
       {% endif %}
     </section>
 
   </main>
 
-  <footer class="text-center text-xs text-gray-400 py-6">
+  <footer class="text-center text-xs text-gray-400 dark:text-gray-500 py-6">
     Morning Desk · 개인용 로컬 도구 · 투자 판단은 본인 책임
   </footer>
 
   <script>
+    // 다크 모드 감지
+    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const chartTextColor   = isDark ? '#9ca3af' : '#6b7280';
+    const chartGridColor   = isDark ? '#374151' : '#f3f4f6';
+
     // 뷰 분포 도넛 차트
     const viewData = {{ view_divergence | tojson }};
     const viewCtx = document.getElementById('viewChart');
@@ -222,7 +501,11 @@
             }]
           },
           options: {
-            plugins: { legend: { display: false } },
+            plugins: {
+              legend: {
+                display: false,
+              }
+            },
             cutout: '65%',
           }
         });
@@ -252,11 +535,21 @@
         options: {
           responsive: true,
           plugins: {
-            legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 11 }, color: chartTextColor }
+            }
           },
           scales: {
-            y: { beginAtZero: true, ticks: { stepSize: 1 } },
-            x: { ticks: { font: { size: 11 } } }
+            y: {
+              beginAtZero: true,
+              ticks: { stepSize: 1, color: chartTextColor },
+              grid: { color: chartGridColor },
+            },
+            x: {
+              ticks: { font: { size: 11 }, color: chartTextColor },
+              grid: { color: chartGridColor },
+            }
           }
         }
       });
