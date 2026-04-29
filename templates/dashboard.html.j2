@@ -87,18 +87,34 @@
     <!-- B-3: Morning Brief -->
     {% if morning_brief %}
     <section class="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg p-5 border border-blue-200 dark:border-blue-800">
-      <h2 class="text-base font-semibold text-blue-800 dark:text-blue-300 mb-2">🧠 Morning Brief</h2>
+      <h2 class="text-base font-semibold text-blue-800 dark:text-blue-300 mb-1">🧠 오늘 시장 한마디</h2>
+      <p class="text-xs text-blue-600 dark:text-blue-400 mb-2">AI가 오늘 전문가 의견을 종합한 요약입니다</p>
       <p class="text-sm text-gray-800 dark:text-gray-200 leading-relaxed">{{ morning_brief }}</p>
     </section>
     {% endif %}
+
+    <!-- 초보 가이드 (접이식) -->
+    <details class="bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+      <summary class="px-5 py-3 text-sm font-medium text-gray-600 dark:text-gray-400 cursor-pointer select-none">
+        📖 이 대시보드 읽는 법 (클릭하여 펼치기)
+      </summary>
+      <div class="px-5 pb-4 text-xs text-gray-500 dark:text-gray-400 space-y-2 leading-relaxed">
+        <p><strong>🟢 강세 / 🔴 약세 / ⚪ 중립</strong> — 전문가가 시장을 어떻게 보는지 색상으로 표시합니다. 초록이 많으면 "오를 것 같다"는 의견이 많은 것.</p>
+        <p><strong>확신도 H/M/L</strong> — H(High)는 목표가까지 제시한 강한 의견, L(Low)은 "지켜보자" 수준. H가 붙은 의견에 더 주목하세요.</p>
+        <p><strong>컨센서스 vs 소수파</strong> — 70% 이상이 같은 방향이면 '합의'. 소수파 의견이 맞을 때도 있으니 참고만.</p>
+        <p><strong>키워드 트렌드</strong> — 최근 7일간 전문가들이 많이 언급한 단어. 갑자기 올라간 키워드는 시장의 새 관심사.</p>
+        <p><strong>종목 × 뷰</strong> — 여러 전문가가 같은 종목을 언급했을 때 긍정/부정 비율. 의견이 엇갈리는 종목은 신중하게.</p>
+        <p class="text-gray-400 dark:text-gray-600 italic">※ 이 도구는 참고용입니다. 투자 판단은 본인 책임.</p>
+      </div>
+    </details>
 
     <!-- B-1 + B-2: 내러티브 전환 + 컨센서스 -->
     {% if narrative_shift.is_shift or consensus_minority.has_consensus %}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {% if narrative_shift.is_shift or narrative_shift.surging %}
       <section class="bg-orange-50 dark:bg-orange-900/10 rounded-lg p-5 border border-orange-200 dark:border-orange-800">
-        <h2 class="text-base font-semibold text-orange-800 dark:text-orange-300 mb-3">📡 내러티브 전환</h2>
-        <p class="text-xs text-orange-600 dark:text-orange-400 mb-2 cursor-help" title="최근 3일 키워드 빈도 벡터와 이전 기간을 코사인 유사도로 비교. 70% 미만이면 내러티브 전환으로 판단.">유사도: {{ "%.1f"|format(narrative_shift.cosine_sim * 100) }}% (70% 미만 시 전환)</p>
+        <h2 class="text-base font-semibold text-orange-800 dark:text-orange-300 mb-1">📡 시장 관심사 변화</h2>
+        <p class="text-xs text-orange-600 dark:text-orange-400 mb-2">전문가들이 말하는 주제가 최근 바뀌고 있습니다 (변화도: {{ "%.0f"|format((1 - narrative_shift.cosine_sim) * 100) }}%)</p>
         {% if narrative_shift.surging %}
         <div class="mb-2">
           <span class="text-xs font-medium text-orange-700 dark:text-orange-300">급등 키워드:</span>
@@ -122,7 +138,8 @@
 
       {% if consensus_minority.has_consensus %}
       <section class="bg-indigo-50 dark:bg-indigo-900/10 rounded-lg p-5 border border-indigo-200 dark:border-indigo-800">
-        <h2 class="text-base font-semibold text-indigo-800 dark:text-indigo-300 mb-3 cursor-help" title="방향성 뷰(neutral 제외)를 가진 애널리스트 중 70% 이상이 같은 뷰면 '합의'. 나머지가 소수파.">🤝 컨센서스 vs 소수파</h2>
+        <h2 class="text-base font-semibold text-indigo-800 dark:text-indigo-300 mb-1">🤝 다수 의견 vs 소수 의견</h2>
+        <p class="text-xs text-indigo-600 dark:text-indigo-400 mb-3">전문가 70% 이상이 같은 방향을 볼 때 '합의'로 표시합니다</p>
         <div class="flex items-center gap-3 mb-3">
           <span class="text-lg">{% if consensus_minority.consensus_view == 'bullish' %}🟢{% else %}🔴{% endif %}</span>
           <span class="text-sm font-medium text-gray-800 dark:text-gray-200">
@@ -153,7 +170,8 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {% if high_conviction_calls %}
       <section class="bg-amber-50 dark:bg-amber-900/10 rounded-lg p-5 border border-amber-200 dark:border-amber-800">
-        <h2 class="text-base font-semibold text-amber-800 dark:text-amber-300 mb-3 cursor-help" title="확신도 high + 방향성(강세/약세) 의견만 표시.&#10;&#10;[확신도 기준]&#10;H(high): 목표가·'강력 매수/매도'·수치 근거 등 구체적 행동 제시&#10;M(medium): 방향성 있으나 '다만·주의' 등 조건부&#10;L(low): 양면 분석·관망·해설 (표시 안 함)">🎯 확신도 높은 의견</h2>
+        <h2 class="text-base font-semibold text-amber-800 dark:text-amber-300 mb-1">🎯 오늘 가장 강력한 주장</h2>
+        <p class="text-xs text-amber-600 dark:text-amber-400 mb-3">목표가나 구체적 근거를 제시한, 확신 있는 전문가 의견만 모았습니다</p>
         <div class="space-y-2">
           {% for hc in high_conviction_calls[:6] %}
           <div class="flex items-start gap-2 text-sm">
@@ -177,8 +195,8 @@
 
       {% if emerging_themes %}
       <section class="bg-purple-50 dark:bg-purple-900/10 rounded-lg p-5 border border-purple-200 dark:border-purple-800">
-        <h2 class="text-base font-semibold text-purple-800 dark:text-purple-300 mb-3">🛸 신규 테마 레이더</h2>
-        <p class="text-xs text-purple-600 dark:text-purple-400 mb-3 cursor-help" title="emerging_topics 필드에서 최근 3일간 집계. 2개 이상 채널에서 3회 이상 언급된 토픽만 표시.">3일 내 2개+ 채널에서 3회+ 등장한 신규 키워드</p>
+        <h2 class="text-base font-semibold text-purple-800 dark:text-purple-300 mb-1">🛸 새로 뜨는 키워드</h2>
+        <p class="text-xs text-purple-600 dark:text-purple-400 mb-3">최근 3일간 여러 전문가가 갑자기 말하기 시작한 새 주제</p>
         <div class="flex flex-wrap gap-2">
           {% for et in emerging_themes %}
           <span class="inline-flex items-center gap-1 px-3 py-1.5 bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 rounded-lg text-sm font-medium border border-purple-200 dark:border-purple-700">
@@ -194,7 +212,8 @@
 
     <!-- 위젯 A: 오늘의 한 줄 뷰 (섹터별 그룹) -->
     <section>
-      <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-3">📌 오늘의 한 줄 뷰</h2>
+      <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">📌 오늘의 한 줄 뷰</h2>
+      <p class="text-xs text-gray-400 dark:text-gray-500 mb-3">각 전문가의 오늘 핵심 한마디 — 클릭하면 원문을 볼 수 있습니다</p>
       {% if headlines_by_sector %}
         {% for group in headlines_by_sector %}
         <div class="mb-5">
@@ -283,7 +302,8 @@
 
       <!-- 위젯 B: 뷰 Divergence (애널리스트 단위 태그) -->
       <section class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-        <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-4 cursor-help" title="오늘 전체 메시지의 bullish/neutral/bearish 분포. LLM이 각 메시지에 부여한 view 값 기준.">📊 뷰 Divergence</h2>
+        <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">📊 전문가 의견 분포</h2>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mb-3">오늘 전문가들이 시장을 긍정/중립/부정 중 어떻게 보는지 비율</p>
         <div class="flex items-center gap-6 mb-4">
           <canvas id="viewChart" width="160" height="160" style="max-width:160px;max-height:160px;"></canvas>
           <div class="space-y-2 flex-1">
@@ -325,7 +345,8 @@
 
       <!-- 위젯 C: 7일 키워드 트렌드 -->
       <section class="bg-white dark:bg-gray-800 rounded-lg p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-        <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-4">🔥 7일 키워드 트렌드</h2>
+        <h2 class="text-base font-semibold text-gray-700 dark:text-gray-300 mb-1">🔥 7일 키워드 트렌드</h2>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mb-3">전문가들이 최근 자주 언급하는 단어 추이 — 급등하는 키워드는 새 관심사</p>
         {% if keyword_trend.trend %}
         <canvas id="keywordChart" height="180"></canvas>
         {% else %}
@@ -346,7 +367,8 @@
       {% if ticker_view_stats.block_positive or ticker_view_stats.block_negative %}
       <div class="mb-5">
         {% if ticker_view_stats.block_positive %}
-        <p class="text-xs font-semibold text-green-700 dark:text-green-400 mb-2 cursor-help" title="bullish가 bearish보다 1건 이상 많고, 중립 비율이 50% 미만인 종목.">🟢 긍정 합의</p>
+        <p class="text-xs font-semibold text-green-700 dark:text-green-400 mb-1">🟢 긍정 합의</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mb-2">대부분의 전문가가 이 종목에 대해 상승을 예상합니다</p>
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 mb-3">
           {% for t in ticker_view_stats.block_positive %}
           <div class="text-center p-2 bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800 rounded-lg">
@@ -360,7 +382,8 @@
         </div>
         {% endif %}
         {% if ticker_view_stats.block_negative %}
-        <p class="text-xs font-semibold text-red-700 dark:text-red-400 mb-2 cursor-help" title="bearish가 bullish보다 1건 이상 많고, 중립 비율이 50% 미만인 종목.">🔴 부정 합의</p>
+        <p class="text-xs font-semibold text-red-700 dark:text-red-400 mb-1">🔴 부정 합의</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mb-2">대부분의 전문가가 이 종목에 대해 하락을 우려합니다</p>
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
           {% for t in ticker_view_stats.block_negative %}
           <div class="text-center p-2 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800 rounded-lg">
@@ -378,7 +401,8 @@
 
       <!-- 블록 2: Divergence (항상 표시) -->
       <div class="mb-5 border border-orange-100 dark:border-orange-800 rounded-lg p-3 bg-transparent dark:bg-orange-900/10">
-        <p class="text-xs font-semibold text-orange-700 dark:text-orange-400 mb-2 cursor-help" title="bullish ≥ 1건 AND bearish ≥ 1건인 종목. 의견이 엇갈리는 경우.">⚔️ Divergence — 강세/약세 의견 엇갈림</p>
+        <p class="text-xs font-semibold text-orange-700 dark:text-orange-400 mb-1">⚔️ 의견 엇갈림</p>
+        <p class="text-xs text-gray-400 dark:text-gray-500 mb-2">전문가마다 의견이 다른 종목 — 신중하게 판단 필요</p>
         {% if ticker_view_stats.has_divergence %}
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
           {% for t in ticker_view_stats.block_divergence %}

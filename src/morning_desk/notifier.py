@@ -130,7 +130,10 @@ def filter_and_format_for_digest(
 
 
 def format_digest(data: dict, config: Config) -> str:
-    """대시보드 데이터를 MarkdownV2 텍스트로 포맷."""
+    """대시보드 데이터를 MarkdownV2 텍스트로 포맷.
+
+    폰에서 30초 내 핵심 파악 → PC 대시보드 유도 구조.
+    """
     today = data.get("today", "")
     total_msgs = data.get("total_messages", 0)
     total_channels = data.get("total_channels", 0)
@@ -141,63 +144,40 @@ def format_digest(data: dict, config: Config) -> str:
 
     lines = []
 
-    # B-3: Morning Brief (LLM 합성 최상단)
+    # ─── 섹션 1: 오늘 시장 한마디 (가장 중요) ───
+    lines.append(f"🌅 *Morning Desk* · {escape_md2(today)}")
+    lines.append("")
+
     morning_brief = data.get("morning_brief", "")
     if morning_brief:
         lines.append(f"🧠 _{escape_md2(morning_brief)}_")
-        lines.append("")
     else:
-        # 폴백: 기존 한마디 로직
         header_summary = data.get("header_summary", {})
         mood = header_summary.get("mood", "")
-        consensus_note = header_summary.get("consensus_note", "")
-        sector_note = header_summary.get("sector_note", "")
         if mood:
-            parts = [escape_md2(mood)]
-            if sector_note:
-                parts.append(escape_md2(sector_note))
-            elif consensus_note:
-                parts.append(escape_md2(consensus_note))
-            one_liner = " · ".join(parts)
-            lines.append(f"💬 _{one_liner}_")
-            lines.append("")
-
-    header_summary = data.get("header_summary", {})
-
-    # 헤더
-    lines.append(f"🌅 *Morning Desk* · {escape_md2(today)}")
-    lines.append("━━━━━━━━━━━━━━━━━━")
-    lines.append(
-        f"오늘 {escape_md2(str(total_msgs))}개 메시지 / {escape_md2(str(total_channels))}개 채널"
-    )
+            lines.append(f"💬 _{escape_md2(mood)}_")
     lines.append("")
 
-    # 뷰 분포
+    # ─── 섹션 2: 핵심 숫자 (한눈에) ───
     div = data.get("view_divergence", {})
     counts = div.get("counts", {})
     bullish = counts.get("bullish", 0)
     neutral = counts.get("neutral", 0)
     bearish = counts.get("bearish", 0)
-    lines.append("📊 *뷰 분포*")
-    b = escape_md2(str(bullish))
-    n = escape_md2(str(neutral))
-    r = escape_md2(str(bearish))
-    lines.append(f"🟢 {b}  ⚪ {n}  🔴 {r}")
-
-    # 확신도 가중 뷰
-    conviction_dominant = header_summary.get("conviction_dominant", "")
-    conviction_detail = header_summary.get("conviction_detail", "")
-    if conviction_dominant:
-        lines.append(
-            f"확신 가중: {escape_md2(conviction_detail)} → _{escape_md2(conviction_dominant)}_"
-        )
+    lines.append(
+        f"📊 전문가 의견: 🟢{escape_md2(str(bullish))} "
+        f"⚪{escape_md2(str(neutral))} "
+        f"🔴{escape_md2(str(bearish))} "
+        f"\\({escape_md2(str(total_msgs))}개 메시지\\)"
+    )
     lines.append("")
 
-    # 확신도 높은 콜 하이라이트
+    # ─── 섹션 3: 오늘 주목할 1~2가지 ───
+    header_summary = data.get("header_summary", {})
     high_calls = data.get("high_conviction_calls", [])
     if high_calls:
-        lines.append("🎯 *확신도 높은 의견*")
-        for hc in high_calls[:5]:
+        lines.append("🎯 *오늘 가장 강한 주장*")
+        for hc in high_calls[:3]:
             hc_name = format_analyst_name(
                 hc.get("analyst", ""), hc.get("broker", ""),
                 hc.get("sector", ""), hc.get("channel_name", ""),
@@ -205,83 +185,44 @@ def format_digest(data: dict, config: Config) -> str:
             ) or escape_md2(hc.get("broker", ""))
             hc_emoji = VIEW_EMOJI.get(hc.get("view", ""), "⬜")
             hc_summary = truncate_words(hc.get("summary", ""), 35)
-            lines.append(f"• {escape_md2(hc_name)} {hc_emoji}{hc_emoji}{hc_emoji} {escape_md2(hc_summary)}")
+            lines.append(f"• {escape_md2(hc_name)} {hc_emoji} {escape_md2(hc_summary)}")
         lines.append("")
 
-    # 신규 테마 레이더
+    # 신규 테마 (있을 때만, 간략)
     emerging = data.get("emerging_themes", [])
     if emerging:
-        lines.append("🛸 *신규 테마 감지*")
-        theme_parts = []
-        for et in emerging[:5]:
-            theme_parts.append(
-                f"{escape_md2(et['topic'])} "
-                f"\\({escape_md2(str(et['count']))}회/{escape_md2(str(et['channels']))}채널\\)"
-            )
-        lines.append(", ".join(theme_parts))
+        theme_names = ", ".join(escape_md2(et["topic"]) for et in emerging[:3])
+        lines.append(f"🛸 새 관심사: {theme_names}")
         lines.append("")
 
-    # B-1: 내러티브 전환 (급등/퇴장 키워드)
-    narrative = data.get("narrative_shift", {})
-    if narrative.get("shift_summary"):
-        lines.append("📡 *내러티브 전환*")
-        lines.append(escape_md2(narrative["shift_summary"]))
-        lines.append("")
-
-    # B-2: 컨센서스 vs 소수파
+    # 컨센서스 (있을 때만, 1줄)
     cm = data.get("consensus_minority", {})
     if cm.get("has_consensus"):
         view_emoji = {"bullish": "🟢", "bearish": "🔴"}.get(cm["consensus_view"], "⚪")
         lines.append(
-            f"🤝 컨센서스 {view_emoji} "
-            f"{escape_md2(cm['consensus_ratio'])}명"
+            f"🤝 전문가 {escape_md2(cm['consensus_ratio'])}명 "
+            f"{view_emoji} 같은 방향"
         )
         if cm.get("minority_note"):
             lines.append(f"  _{escape_md2(cm['minority_note'])}_")
         lines.append("")
 
-    # D4: 키워드 트렌드 — 명시적 숫자 표기
-    kw_changes = header_summary.get("keyword_changes", [])
-    if kw_changes:
-        lines.append("🔥 *키워드 \\(6일 평균 대비\\)*")
-        for item in kw_changes:
-            kw = item["keyword"]
-            today_cnt = item["today"]
-            avg = item["avg"]
-            change = item["change"]
-            sign = "\\+" if change >= 0 else ""
-            lines.append(
-                f"{escape_md2(kw)} {escape_md2(str(today_cnt))}회 "
-                f"\\({sign}{escape_md2(str(change))}회 vs 평균 {escape_md2(str(avg))}회\\)"
-            )
-        lines.append("")
-
-    # 퀀트 종목 언급 빈도
-    consensus = data.get("consensus_speed", {})
-    top_mentions = consensus.get("top_mentions", [])
-    if top_mentions:
-        lines.append("⚡ *퀀트 종목 언급 \\(7일\\)*")
-        mention_text = ", ".join(
-            f"{escape_md2(m['ticker'])}\\({escape_md2(str(m['count']))}\\)"
-            for m in top_mentions[:7]
-        )
-        lines.append(mention_text)
-        lines.append("")
-
-    # 오늘의 한 줄 뷰 — 필터링·정렬·포맷 통합
+    # ─── 섹션 4: 상위 의견 (간결) ───
     headlines = data.get("headlines", [])
     formatted, neutral_count, total_excluded = filter_and_format_for_digest(
         headlines, channel_map, parse_failed,
     )
 
-    lines.append("📌 *오늘의 한 줄 뷰*")
-    lines.extend(formatted)
+    if formatted:
+        lines.append("📌 *주요 의견*")
+        lines.extend(formatted[:7])  # 최대 7개로 제한
+        remaining = len(formatted) - 7
+        if remaining > 0:
+            lines.append(f"  _\\.\\.\\. 외 {escape_md2(str(remaining))}건_")
+        lines.append("")
 
-    if total_excluded > 0:
-        lines.append(f"⚠️ 파싱 실패 {escape_md2(str(total_excluded))}건")
-
-    lines.append("")
-    lines.append("💻 상세는 PC dashboard\\.html")
+    # ─── 푸터 ───
+    lines.append("💻 자세한 내용은 PC에서 dashboard\\.html")
 
     return "\n".join(lines)
 
