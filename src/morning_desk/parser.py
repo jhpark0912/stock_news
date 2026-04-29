@@ -134,9 +134,10 @@ def parse_pending(config: Config, *, force: bool = False) -> dict:
     stats = {"success": 0, "failed": 0, "skipped": 0}
 
     pending = get_pending_messages(conn)
-    logger.info("파싱 대기 메시지: %d건", len(pending))
+    total = len(pending)
+    logger.info("파싱 대기 메시지: %d건", total)
 
-    for msg in pending:
+    for idx, msg in enumerate(pending, 1):
         text = msg.get("original_text", "").strip()
         if not text:
             if msg.get("has_image"):
@@ -148,6 +149,8 @@ def parse_pending(config: Config, *, force: bool = False) -> dict:
             continue
 
         ch_config = channel_map.get(msg.get("channel_name"))
+
+        logger.info("[%d/%d] 파싱 중... (남은 건수: %d)", idx, total, total - idx)
 
         try:
             analysis = _parse_single(client, config.llm_model, text, ch_config)
