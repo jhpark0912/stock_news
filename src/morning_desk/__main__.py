@@ -66,6 +66,20 @@ def cmd_render(args):
         open_dashboard(path)
 
 
+def cmd_infographic(args):
+    from .analyzer import build_dashboard_data
+    from .briefing import generate_morning_brief
+    from .renderer import convert_to_pdf, open_dashboard, render_infographic
+    config = _load_config()
+    data = build_dashboard_data(config)
+    data["morning_brief"] = generate_morning_brief(data, config)
+    html_path = render_infographic(config, data)
+    pdf_path = convert_to_pdf(html_path)
+    logger.info("인포그래픽 PDF 생성: %s", pdf_path)
+    if config.auto_open:
+        open_dashboard(pdf_path)
+
+
 def cmd_digest(args):
     from .analyzer import build_dashboard_data
     from .briefing import generate_morning_brief
@@ -78,24 +92,24 @@ def cmd_digest(args):
 
 
 def cmd_run(args):
-    """전체 파이프라인: 수집 → 파싱 → 다이제스트 발송 → 대시보드 렌더링."""
+    """전체 파이프라인: 수집 → 파싱 → 다이제스트 발송 → 대시보드 + 인포그래픽 PDF."""
     from .analyzer import build_dashboard_data
     from .briefing import generate_morning_brief
     from .collector import collect_all
     from .notifier import notify
     from .parser import parse_pending
-    from .renderer import open_dashboard, render_dashboard
+    from .renderer import convert_to_pdf, open_dashboard, render_dashboard, render_infographic
 
     config = _load_config()
 
     logger.info("=== Morning Desk 파이프라인 시작 ===")
 
     stats = collect_all(config)
-    logger.info("[1/4] 수집: 신규 %d건", stats["new"])
+    logger.info("[1/5] 수집: 신규 %d건", stats["new"])
 
     p_stats = parse_pending(config)
     logger.info(
-        "[2/4] 파싱: 성공 %d건 / 이미지 스킵 %d건 / 실패 %d건",
+        "[2/5] 파싱: 성공 %d건 / 이미지 스킵 %d건 / 실패 %d건",
         p_stats["success"], p_stats["skipped"], p_stats["failed"],
     )
 
@@ -103,13 +117,18 @@ def cmd_run(args):
     data["morning_brief"] = generate_morning_brief(data, config)
 
     if data.get("total_messages", 0) == 0:
-        logger.warning("[3/4] 수집된 메시지가 없어 다이제스트 발송 생략")
+        logger.warning("[3/5] 수집된 메시지가 없어 다이제스트 발송 생략")
     else:
         notify(config, data)
-        logger.info("[3/4] 다이제스트 발송 완료")
+        logger.info("[3/5] 다이제스트 발송 완료")
 
     path = render_dashboard(config, data)
-    logger.info("[4/4] 대시보드 생성: %s", path)
+    logger.info("[4/5] 대시보드 생성: %s", path)
+
+    infographic_path = render_infographic(config, data)
+    pdf_path = convert_to_pdf(infographic_path)
+    logger.info("[5/5] 인포그래픽 PDF 생성: %s", pdf_path)
+
     if config.auto_open:
         open_dashboard(path)
 
@@ -128,6 +147,7 @@ def main():
     p_parse = sub.add_parser("parse", help="LLM 파싱")
     p_parse.add_argument("--force", action="store_true", help="기존 성공 건 포함 전체 재파싱")
     sub.add_parser("render", help="HTML 대시보드 생성")
+    sub.add_parser("infographic", help="NotebookLM용 인포그래픽 HTML 생성")
     sub.add_parser("digest", help="텔레그램 봇 다이제스트 발송")
     sub.add_parser("run", help="전체 파이프라인 실행")
 
@@ -141,6 +161,7 @@ def main():
         "collect": cmd_collect,
         "parse": cmd_parse,
         "render": cmd_render,
+        "infographic": cmd_infographic,
         "digest": cmd_digest,
         "run": cmd_run,
     }

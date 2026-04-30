@@ -7,7 +7,15 @@
 
 # Generated outputs
 dashboard.html
+infographic.html
+infographic.pdf
 *.db
+
+# Working notes / debug artifacts
+notes/
+
+# Local Claude settings
+.claude/settings.local.json
 
 # Python
 __pycache__/
