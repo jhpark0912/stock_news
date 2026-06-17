@@ -91,11 +91,23 @@ def cmd_digest(args):
     logger.info("다이제스트 발송 완료")
 
 
+def cmd_email(args):
+    from .analyzer import build_dashboard_data
+    from .briefing import generate_morning_brief
+    from .mailer import send_email
+    config = _load_config()
+    data = build_dashboard_data(config)
+    data["morning_brief"] = generate_morning_brief(data, config)
+    send_email(config, data)
+    logger.info("이메일 발송 완료")
+
+
 def cmd_run(args):
-    """전체 파이프라인: 수집 → 파싱 → 다이제스트 발송 → 대시보드 + 인포그래픽 PDF."""
+    """전체 파이프라인: 수집 → 파싱 → 다이제스트 → 대시보드 → 인포그래픽 PDF → 이메일."""
     from .analyzer import build_dashboard_data
     from .briefing import generate_morning_brief
     from .collector import collect_all
+    from .mailer import send_email
     from .notifier import notify
     from .parser import parse_pending
     from .renderer import convert_to_pdf, open_dashboard, render_dashboard, render_infographic
@@ -105,29 +117,37 @@ def cmd_run(args):
     logger.info("=== Morning Desk 파이프라인 시작 ===")
 
     stats = collect_all(config)
-    logger.info("[1/5] 수집: 신규 %d건", stats["new"])
+    logger.info("[1/6] 수집: 신규 %d건", stats["new"])
 
     p_stats = parse_pending(config)
     logger.info(
-        "[2/5] 파싱: 성공 %d건 / 이미지 스킵 %d건 / 실패 %d건",
+        "[2/6] 파싱: 성공 %d건 / 이미지 스킵 %d건 / 실패 %d건",
         p_stats["success"], p_stats["skipped"], p_stats["failed"],
     )
 
     data = build_dashboard_data(config)
     data["morning_brief"] = generate_morning_brief(data, config)
 
-    if data.get("total_messages", 0) == 0:
-        logger.warning("[3/5] 수집된 메시지가 없어 다이제스트 발송 생략")
+    no_messages = data.get("total_messages", 0) == 0
+
+    if no_messages:
+        logger.warning("[3/6] 수집된 메시지가 없어 다이제스트 발송 생략")
     else:
         notify(config, data)
-        logger.info("[3/5] 다이제스트 발송 완료")
+        logger.info("[3/6] 다이제스트 발송 완료")
 
     path = render_dashboard(config, data)
-    logger.info("[4/5] 대시보드 생성: %s", path)
+    logger.info("[4/6] 대시보드 생성: %s", path)
 
     infographic_path = render_infographic(config, data)
     pdf_path = convert_to_pdf(infographic_path)
-    logger.info("[5/5] 인포그래픽 PDF 생성: %s", pdf_path)
+    logger.info("[5/6] 인포그래픽 PDF 생성: %s", pdf_path)
+
+    if no_messages:
+        logger.warning("[6/6] 수집된 메시지가 없어 이메일 발송 생략")
+    else:
+        send_email(config, data)
+        logger.info("[6/6] 이메일 발송 완료")
 
     if config.auto_open:
         open_dashboard(path)
@@ -149,6 +169,7 @@ def main():
     sub.add_parser("render", help="HTML 대시보드 생성")
     sub.add_parser("infographic", help="NotebookLM용 인포그래픽 HTML 생성")
     sub.add_parser("digest", help="텔레그램 봇 다이제스트 발송")
+    sub.add_parser("email", help="이메일 발송 (GAS Web App)")
     sub.add_parser("run", help="전체 파이프라인 실행")
 
     args = parser.parse_args()
@@ -163,6 +184,7 @@ def main():
         "render": cmd_render,
         "infographic": cmd_infographic,
         "digest": cmd_digest,
+        "email": cmd_email,
         "run": cmd_run,
     }
     dispatch[args.command](args)

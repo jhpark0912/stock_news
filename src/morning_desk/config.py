@@ -18,6 +18,14 @@ class ChannelConfig:
 
 
 @dataclass
+class EmailConfig:
+    enabled: bool
+    gas_url: str
+    gas_token: str
+    to: str
+
+
+@dataclass
 class Config:
     # Telegram 봇 발송용
     bot_token: str
@@ -32,6 +40,8 @@ class Config:
     auto_open: bool
     timezone: str
     rolling_days: int
+    # 이메일
+    email: EmailConfig
     # DB
     db_path: str
 
@@ -64,6 +74,14 @@ def load_config(config_path: str = "config.yaml") -> Config:
         for ch in data.get("channels", [])
     ]
 
+    email_cfg = data.get("email", {})
+    email = EmailConfig(
+        enabled=email_cfg.get("enabled", False),
+        gas_url=str(email_cfg.get("gas_url", "")),
+        gas_token=str(email_cfg.get("gas_token", "")),
+        to=str(email_cfg.get("to", "")),
+    )
+
     return Config(
         bot_token=str(tg["bot_token"]),
         bot_target_chat_id=str(tg["bot_target_chat_id"]),
@@ -74,6 +92,7 @@ def load_config(config_path: str = "config.yaml") -> Config:
         auto_open=dashboard.get("auto_open", True),
         timezone=dashboard.get("timezone", "Asia/Seoul"),
         rolling_days=int(dashboard.get("rolling_days", 7)),
+        email=email,
         db_path=db.get("path", "./morning_desk.db"),
     )
 

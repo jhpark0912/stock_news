@@ -50,5 +50,11 @@ digest:
     - consensus
     - headlines
 
+email:
+  enabled: true
+  gas_url: ${GAS_WEBAPP_URL}
+  gas_token: ${GAS_TOKEN}
+  to: ${EMAIL_TO}
+
 db:
   path: ./morning_desk.db
