@@ -59,11 +59,14 @@ def render_infographic(config: Config, data: dict) -> str:
 
 
 def convert_to_pdf(html_path: str) -> str:
-    """Playwright로 HTML → PDF 변환. PDF 경로 반환."""
+    """Playwright로 HTML → PDF 변환. PDF 경로 반환. 파일명에 mmdd- 접두사 추가."""
+    from datetime import datetime
+
     from playwright.sync_api import sync_playwright
 
     html_file = Path(html_path).resolve()
-    pdf_path = html_file.with_suffix(".pdf")
+    date_prefix = datetime.now().strftime("%m%d")
+    pdf_path = html_file.parent / f"{date_prefix}-infographic.pdf"
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
